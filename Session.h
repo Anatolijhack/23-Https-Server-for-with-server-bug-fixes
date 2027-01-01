@@ -1,0 +1,67 @@
+#pragma once
+#include <boost/asio.hpp>
+#include <boost/asio/ssl.hpp>
+#include <memory>
+#include <unordered_map>
+#include "ThreadPool.h"
+#include <queue>
+#include "Router.h"
+#include <chrono>
+#include <boost/asio/steady_timer.hpp>
+using boost::asio::ip::tcp;
+class Session : public std::enable_shared_from_this<Session>
+{
+private:
+	enum class ParseState
+	{
+		RequestLine,
+		Header,
+		Body
+	};
+	enum class ParseResult
+	{
+		Incomplete,
+		Complete,
+		Error
+	};
+	void do_shutdown();
+	ParseState state = ParseState::RequestLine;
+	std::string path;
+	std::string version;
+	std::string method;
+	std::unordered_map<std::string, std::string> headers;
+	std::array<char, 4096> temp;
+	size_t content_lenght = 0;
+	std::deque<std::shared_ptr<std::string>> write_queue;
+	bool writing = false;
+	boost::asio::ssl::stream<tcp::socket> socket;
+	boost::asio::steady_timer idle_timer;    // объяви СРАЗУ ПОСЛЕ socket (порядок инициализации)
+	std::size_t idle_gen = 0;
+	bool shutting_down = false;
+	bool request_in_progress = false;
+	std::string buffer;
+	Router& router;
+	std::string body;
+	bool keep_alive = true;
+	int content_length = 0;
+	static constexpr std::size_t MAX_REQUEST_SIZE = 10 * 1024 * 1024;
+	ThreadPool& pool;
+	void do_write();
+	void do_read();
+	/*bool parse();*/
+	ParseResult parse();
+	void process_request();
+	void reset_parser();
+	void send_response(const std::string& body,
+		const std::string& type,
+		const std::string& status);
+	void send_response_safe(const std::string& body,
+		const std::string& type,
+		const std::string& status);
+	void fail(const std::string& body, const std::string& status);
+	void arm_timer(std::chrono::seconds t);
+	void force_close();
+public:
+	Session(tcp::socket socket, ThreadPool& pool, Router& router, boost::asio::ssl::context& ssl_context);
+	void start();
+};

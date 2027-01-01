@@ -1,0 +1,19 @@
+{
+  "server": {
+    "port": 8080
+  },
+  "database": {
+    "driver": "ODBC Driver 18 for SQL Server",
+    "server": "devilkirya",
+    "database": "ProductDb",
+    "trusted_connection": true,
+    "trust_server_certificate": true,
+    "pool_size": 10
+  },
+  "liqpay": {
+    "public_key": "",
+    "private_key": "",
+    "result_url": "https://localhost:8080/payment/result",
+    "server_url": "https://localhost:8080/payment/callback"
+  }
+}
